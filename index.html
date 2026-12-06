@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#070a0f" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+
+<title>PushUp — Camera Rep Counter &amp; Challenge Tracker</title>
+
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<!-- ==========================================================================
+     SETUP SCREEN
+     ========================================================================== -->
+<section id="setup" class="screen">
+  <div class="setup-inner">
+
+    <h1 class="logo">PUSH<span>UP</span></h1>
+    <p class="tagline">Camera push-up counter &amp; challenge tracker.</p>
+
+    <!-- Incoming challenge (someone shared a link) -->
+    <div id="challenge-banner" class="challenge-banner hidden">
+
+      <div class="cb-quote" id="cb-quote"></div>
+      <div class="cb-sub" id="cb-sub"></div>
+      <label class="field">
+        <span>Your name</span>
+        <input id="challenger-name" type="text" maxlength="18" placeholder="Your name" autocomplete="name" />
+      </label>
+      <button id="btn-start-challenge" class="btn btn-primary">Accept challenge</button>
+
+      <button id="btn-decline-challenge" class="btn btn-ghost">Not now</button>
+
+    </div>
+
+    <!-- Normal setup -->
+    <div id="setup-normal">
+      <div class="card howto">
+        <h2>Set up your camera</h2>
+        <ol>
+          <li>Place the phone on the floor <b>to the side</b> of where you'll exercise.</li>
+          <li>Stand <b>sideways</b> to the camera with your <b>whole body</b> in frame.</li>
+          <li>Keep the phone still, then tap start. Both shoulders, elbows and wrists must stay visible.</li>
+        </ol>
+      </div>
+
+      <div class="controls-row">
+        <div class="seg" id="mode-seg">
+          <button class="seg-btn active" data-mode="free">Free</button>
+          <button class="seg-btn" data-mode="timed">Timed</button>
+        </div>
+        <div class="seg" id="dur-seg"></div>
+      </div>
+
+      <div class="pb-line" id="pb-line"></div>
+
+      <button id="btn-start" class="btn btn-primary btn-lg">Start camera</button>
+
+      <details class="notes">
+        <summary>Tips for an accurate count</summary>
+        <ul>
+          <li>A rep counts when your elbow straightens above ~160° after dipping below ~90°.</li>
+          <li>Both arms are tracked on their own — a rep counts as soon as <b>either</b> elbow completes that cycle.</li>
+          <li>Each arm is measured on its own, and both elbow angles are shown live on the screen.</li>
+          <li>Each side of your body is checked for a straight back on its own, so a sagging hip is spotted.</li>
+          <li><b>L</b> and <b>R</b> are the elbows on the left and right of the screen.</li>
+          <li>Keep your body in a straight line — sagging or piking reps are rejected.</li>
+          <li>Good lighting and a plain background improve tracking a lot.</li>
+          <li>Nothing is uploaded: video never leaves your phone.</li>
+        </ul>
+      </details>
+    </div>
+
+    <!-- Errors + status are shared by every setup state (normal play and
+         incoming challenge) so a denied camera is always visible. -->
+    <div id="setup-error" class="error hidden"></div>
+    <div id="setup-status" class="status"></div>
+  </div>
+</section>
+
+<!-- ==========================================================================
+     STAGE SCREEN
+     ========================================================================== -->
+<section id="stage" class="screen hidden">
+
+  <div class="stage-top">
+    <button id="btn-exit" class="icon-btn" aria-label="Back to setup">‹</button>
+    <div id="mode-badge" class="badge">FREE</div>
+    <div class="spacer"></div>
+    <button id="btn-mirror" class="icon-btn" aria-label="Toggle mirror" title="Mirror">⇄</button>
+    <button id="btn-sound" class="icon-btn txt" aria-label="Toggle sound" title="Sound">SFX</button>
+  </div>
+
+  <div id="video-wrap" class="video-wrap">
+    <video id="video" playsinline autoplay muted></video>
+    <canvas id="overlay"></canvas>
+    <div id="flash"></div>
+    <div id="banner" class="banner hidden"></div>
+    <div id="countdown" class="countdown hidden"></div>
+
+    <!-- ready-to-start overlay -->
+    <div id="ready-overlay" class="panel">
+      <div class="panel-inner">
+        <h2 id="ready-title">Ready?</h2>
+        <p class="sub" id="ready-sub">Stand side-on to the camera with your full body visible.</p>
+        <div class="stats cols-4">
+          <div class="stat"><div class="v" id="ready-reps">0</div><div class="k">REPS</div></div>
+          <div class="stat"><div class="v" id="ready-angle-l">--°</div><div class="k" id="ready-angle-l-label">L ELBOW</div></div>
+          <div class="stat"><div class="v" id="ready-angle-r">--°</div><div class="k" id="ready-angle-r-label">R ELBOW</div></div>
+          <div class="stat"><div class="v" id="ready-state">—</div><div class="k">STATE</div></div>
+        </div>
+        <button id="btn-go" class="btn btn-primary btn-lg">Start counting</button>
+      </div>
+    </div>
+
+    <!-- results overlay -->
+    <div id="results" class="panel hidden">
+      <div class="panel-inner">
+        <h2 id="res-title">Time's up!</h2>
+        <p class="sub" id="res-sub"></p>
+
+        <div id="duel" class="duel hidden">
+          <div class="duel-side" id="duel-you"><div class="n">You</div><div class="r">0</div></div>
+          <div class="duel-vs">VS</div>
+          <div class="duel-side" id="duel-them"><div class="n">Rival</div><div class="r">0</div></div>
+        </div>
+
+        <div class="big-score tabular" id="res-score">0</div>
+        <div class="hud-label">REPS</div>
+
+        <div class="stats">
+          <div class="stat"><div class="v" id="res-time">0s</div><div class="k">TIME</div></div>
+          <div class="stat"><div class="v" id="res-rpm">0</div><div class="k">REPS / MIN</div></div>
+          <div class="stat"><div class="v" id="res-pb">0</div><div class="k">BEST</div></div>
+        </div>
+
+        <div id="res-pb-badge" class="pb-badge hidden">NEW PERSONAL BEST</div>
+
+        <div class="modal-actions">
+          <button id="btn-again" class="btn btn-primary">Do it again</button>
+          <button id="btn-challenge" class="btn btn-secondary">Challenge a friend</button>
+          <button id="btn-menu" class="btn btn-ghost">Change mode</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud">
+    <div>
+      <div id="timer" class="timer tabular">0</div>
+      <div class="hud-label" id="timer-label">SECONDS</div>
+    </div>
+    <div class="hud-main">
+      <div id="reps" class="reps tabular">0</div>
+      <div class="hud-label">REPS</div>
+    </div>
+    <div class="hud-side">
+      <div class="angle-pair">
+        <div class="angle-cell">
+          <div id="angle-l" class="angle tabular">--°</div>
+          <div id="angle-l-label" class="hud-label">L ELBOW</div>
+        </div>
+        <div class="angle-cell">
+          <div id="angle-r" class="angle tabular">--°</div>
+          <div id="angle-r-label" class="hud-label">R ELBOW</div>
+        </div>
+      </div>
+      <div id="state-chip" class="chip">—</div>
+    </div>
+  </div>
+
+  <div class="stage-actions">
+    <button id="btn-reset" class="btn btn-ghost">Reset</button>
+    <button id="btn-finish" class="btn btn-primary">Finish round</button>
+  </div>
+</section>
+
+<!-- ==========================================================================
+     CHALLENGE MODAL
+     ========================================================================== -->
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <h3 id="modal-title">Challenge a friend</h3>
+    <p class="muted" id="modal-sub">Generate a link — no account, no server, nothing stored.</p>
+
+    <label class="field">
+      <span>Your name</span>
+      <input id="modal-name" type="text" maxlength="18" placeholder="Your name" autocomplete="name" />
+    </label>
+
+    <div class="preview" id="modal-preview"></div>
+
+    <div class="modal-actions">
+      <button id="btn-modal-create" class="btn btn-primary">Create share link</button>
+      <button id="btn-modal-share" class="btn btn-secondary hidden">Share challenge</button>
+      <button id="btn-modal-copy" class="btn btn-secondary hidden">Copy link</button>
+      <button id="btn-modal-close" class="btn btn-ghost">Close</button>
+    </div>
+
+    <input id="modal-link" class="link-field hidden" readonly />
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
